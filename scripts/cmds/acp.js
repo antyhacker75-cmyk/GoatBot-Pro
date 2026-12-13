@@ -127,9 +127,23 @@ module.exports = {
 
       const listRequest = data?.viewer?.friend_requests?.edges;
       if (!Array.isArray(listRequest)) {
-        const viewerKeys = Object.keys(data?.viewer || {});
-        console.error("[acp] Unexpected friend-request response shape. Viewer keys:", viewerKeys);
-        return message.reply("Facebook returned an unexpected friend-request response. Check the Render logs; the command will not report a false empty list.");
+        const safeKeys = value => value && typeof value === "object" ? Object.keys(value).slice(0, 40) : [];
+        console.error("[acp] Unexpected response structure:", {
+          responseType: typeof response,
+          responseKeys: safeKeys(response),
+          bodyType: typeof response?.body,
+          bodyKeys: safeKeys(response?.body),
+          dataType: typeof data,
+          dataKeys: safeKeys(data),
+          nestedDataKeys: safeKeys(data?.data),
+          viewerType: typeof data?.viewer,
+          viewerKeys: safeKeys(data?.viewer),
+          errors: Array.isArray(data?.errors) ? data.errors.slice(0, 3).map(item => ({
+            message: String(item?.message || "Unknown").slice(0, 240),
+            code: item?.code ?? null
+          })) : []
+        });
+        return message.reply("Facebook returned an unexpected response structure. Check the safe [acp] diagnostic in Render logs.");
       }
 
       if (listRequest.length === 0) {
