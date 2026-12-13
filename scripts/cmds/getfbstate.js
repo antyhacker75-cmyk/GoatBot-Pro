@@ -2,7 +2,7 @@ module.exports = {
 	config: {
 		name: "getfbstate",
 		aliases: ["getstate", "getcookie"],
-		version: "1.4",
+		version: "1.5",
 		author: "NTKhang",
 		countDown: 5,
 		role: 2,
@@ -16,7 +16,7 @@ module.exports = {
 		}
 	},
 
-	onStart: async function ({ message, api }) {
+	onStart: async function ({ message, api, event }) {
 		try {
 			if (!api || typeof api.getAppState !== "function")
 				throw new Error("Facebook API does not expose getAppState()");
@@ -33,17 +33,40 @@ module.exports = {
 				"Credential contents: withheld for account safety."
 			].join("\n");
 
-			// Reply in the current thread; do not depend on a private DM.
-			await message.reply(diagnostic);
+			const senderID = event && event.senderID;
+			const threadID = event && event.threadID;
+
+			// In a private conversation, reply there. In a group, DM only
+			// the non-sensitive diagnostic and report the actual send result.
+			if (!senderID || !threadID || senderID === threadID) {
+				await message.reply(diagnostic);
+				return;
+			}
+
+			if (typeof api.sendMessage !== "function")
+				throw new Error("Facebook API does not expose sendMessage()");
+
+			await new Promise((resolve, reject) => {
+				api.sendMessage(diagnostic, senderID, (error, info) => {
+					if (error)
+						reject(error);
+					else if (!info)
+						reject(new Error("Private message was not confirmed by the API"));
+					else
+						resolve(info);
+				});
+			});
+
+			await message.reply("Sent the session diagnostic to your private Messenger inbox. No credentials were included.");
 		}
 		catch (error) {
 			const detail = error?.message || String(error);
-			console.error("[getfbstate] Session diagnostic failed:", detail);
+			console.error("[getfbstate] Session diagnostic/private delivery failed:", detail);
 
 			try {
 				await message.reply(
-					"Facebook session check or response delivery failed. " +
-					"Check the bot logs for the diagnostic error. " +
+					"Session diagnostic could not be delivered privately. " +
+					"Check the bot logs and your Messenger privacy settings. " +
 					"No session credentials were exposed."
 				);
 			}
