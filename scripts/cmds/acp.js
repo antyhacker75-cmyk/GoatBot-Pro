@@ -1,149 +1,171 @@
 const moment = require("moment-timezone");
 
+function normalizeApiResponse(response) {
+  if (response && typeof response === "object") {
+    // FCA-compatible clients may already return parsed JSON.
+    if (typeof response.body === "string") {
+      try { return JSON.parse(response.body); }
+      catch (_) { return response; }
+    }
+    return response;
+  }
+  if (typeof response === "string") {
+    return JSON.parse(response);
+  }
+  throw new Error("Facebook API returned an empty or unsupported response");
+}
+
 module.exports = {
   config: {
     name: "accept",
-    aliases: ['acp'],
-    version: "1.0",
+    aliases: ["acp"],
+    version: "1.1",
     author: "Loid Butter",
     countDown: 8,
     role: 2,
     shortDescription: "accept users",
     longDescription: "accept users",
-    category: "Utility",
+    category: "Utility"
   },
 
-  onReply: async function ({ message, Reply, event, api, commandName }) {
+  onReply: async function ({ message, Reply, event, api }) {
     const { author, listRequest, messageID } = Reply;
     if (author !== event.senderID) return;
 
-    const args = event.body.trim().toLowerCase().split(" ");
+    const args = event.body.trim().toLowerCase().split(/\s+/);
     clearTimeout(Reply.unsendTimeout);
 
-    const form = {
-      av: api.getCurrentUserID(),
-      fb_api_caller_class: "RelayModern",
-      variables: {
-        input: {
-          source: "friends_tab",
-          actor_id: api.getCurrentUserID(),
-          client_mutation_id: Math.random().toString(36).substring(2, 15)
-        },
-        scale: 3,
-        refresh_num: 0
-      }
-    };
-
-    const success = [];
-    const failed = [];
-
-    if (args[0] === "add") {
-      form.fb_api_req_friendly_name = "FriendingCometFriendRequestConfirmMutation";
-      form.doc_id = "3147613905362928";
-    } else if (args[0] === "del") {
-      form.fb_api_req_friendly_name = "FriendingCometFriendRequestDeleteMutation";
-      form.doc_id = "4108254489275063";
-    } else {
-      return api.sendMessage("Please select <add | del> <number | all>", event.threadID, event.messageID);
+    const action = args[0];
+    if (action !== "add" && action !== "del") {
+      return message.reply("Please select: add <number|all> or del <number|all>");
     }
 
-    let targetIDs = args[1] === "all" ? listRequest.map((_, idx) => idx + 1) : args.slice(1);
-    const promiseFriends = [];
+    const targets = args[1] === "all"
+      ? listRequest.map((_, index) => String(index + 1))
+      : args.slice(1);
 
-    for (const stt of targetIDs) {
-      const index = parseInt(stt) - 1;
-      const user = listRequest[index];
+    if (!targets.length) {
+      return message.reply("Please provide a request number or use all.");
+    }
 
-      if (!user) {
-        failed.push(`Can't find target ${stt}`);
+    const results = [];
+    for (const target of targets) {
+      const index = Number.parseInt(target, 10) - 1;
+      const user = Number.isInteger(index) && index >= 0 ? listRequest[index] : null;
+
+      if (!user || !user.node || !user.node.id) {
+        results.push({ name: String(target), ok: false });
         continue;
       }
 
-      form.variables.input.friend_requester_id = user.node.id;
-      promiseFriends.push(api.httpPost("https://www.facebook.com/api/graphql/", {
-        ...form,
-        variables: JSON.stringify(form.variables)
-      }));
+      const form = {
+        av: api.getCurrentUserID(),
+        fb_api_caller_class: "RelayModern",
+        fb_api_req_friendly_name: action === "add"
+          ? "FriendingCometFriendRequestConfirmMutation"
+          : "FriendingCometFriendRequestDeleteMutation",
+        doc_id: action === "add" ? "3147613905362928" : "4108254489275063",
+        variables: JSON.stringify({
+          input: {
+            source: "friends_tab",
+            actor_id: api.getCurrentUserID(),
+            client_mutation_id: Math.random().toString(36).slice(2, 15),
+            friend_requester_id: user.node.id
+          },
+          scale: 3,
+          refresh_num: 0
+        })
+      };
 
-      success.push({ name: user.node.name, id: user.node.id });
-    }
-
-    const finalSuccess = [];
-    const finalFailed = [];
-
-    for (let i = 0; i < promiseFriends.length; i++) {
       try {
-        const res = await promiseFriends[i];
-        const data = JSON.parse(res);
-        if (data.errors) {
-          finalFailed.push(success[i].name);
-        } else {
-          finalSuccess.push(success[i].name);
-        }
-      } catch {
-        finalFailed.push(success[i].name);
+        const raw = await api.httpPost("https://www.facebook.com/api/graphql/", form);
+        const data = normalizeApiResponse(raw);
+        results.push({
+          name: user.node.name || user.node.id,
+          ok: !data.errors
+        });
+      } catch (error) {
+        results.push({
+          name: user.node.name || user.node.id,
+          ok: false
+        });
+        console.error("[acp] Request action failed:", error && error.message ? error.message : String(error));
       }
     }
 
-    let resultMsg = "";
-    if (finalSuccess.length) {
-      resultMsg += `✅ ${args[0] === "add" ? "Accepted" : "Deleted"}: ${finalSuccess.length} user(s)\n${finalSuccess.join("\n")}`;
-    }
-    if (finalFailed.length) {
-      resultMsg += `\n❌ Failed: ${finalFailed.length} user(s)\n${finalFailed.join("\n")}`;
-    }
-    if (!resultMsg) {
-      resultMsg = "No users were processed.";
+    try { await api.unsendMessage(messageID); } catch (_) {}
+
+    const completed = results.filter(item => item.ok);
+    const failed = results.filter(item => !item.ok);
+    const label = action === "add" ? "Accepted" : "Deleted";
+    let output = completed.length
+      ? `✅ ${label}: ${completed.length}\n${completed.map(item => item.name).join("\n")}`
+      : "No requests were successfully processed.";
+
+    if (failed.length) {
+      output += `\n❌ Failed: ${failed.length}\n${failed.map(item => item.name).join("\n")}`;
     }
 
-    api.unsendMessage(messageID);
-    return api.sendMessage(resultMsg, event.threadID);
+    return message.reply(output);
   },
 
-  onStart: async function ({ event, api, commandName }) {
-    const form = {
-      av: api.getCurrentUserID(),
-      fb_api_req_friendly_name: "FriendingCometFriendRequestsRootQueryRelayPreloader",
-      fb_api_caller_class: "RelayModern",
-      doc_id: "4499164963466303",
-      variables: JSON.stringify({ input: { scale: 3 } })
-    };
-
+  onStart: async function ({ event, api, commandName, message }) {
     try {
-      const response = await api.httpPost("https://www.facebook.com/api/graphql/", form);
-      const listRequest = JSON.parse(response)?.data?.viewer?.friending_possibilities?.edges || [];
+      const form = {
+        av: api.getCurrentUserID(),
+        fb_api_req_friendly_name: "FriendingCometFriendRequestsRootQueryRelayPreloader",
+        fb_api_caller_class: "RelayModern",
+        doc_id: "4499164963466303",
+        variables: JSON.stringify({ input: { scale: 3 } })
+      };
 
-      if (listRequest.length === 0) {
-        return api.sendMessage("No pending friend requests found.", event.threadID);
+      const response = await api.httpPost("https://www.facebook.com/api/graphql/", form);
+      const data = normalizeApiResponse(response);
+      const listRequest = data && data.data &&
+        data.data.viewer &&
+        data.data.viewer.friending_possibilities &&
+        data.data.viewer.friending_possibilities.edges || [];
+
+      if (!Array.isArray(listRequest) || listRequest.length === 0) {
+        return message.reply("No pending friend requests found.");
       }
 
-      let msg = "";
-      listRequest.forEach((user, i) => {
-        msg += `\n${i + 1}. Name: ${user.node.name}`
-          + `\nID: ${user.node.id}`
-          + `\nURL: ${user.node.url.replace("www.facebook", "fb")}`
-          + `\nTime: ${moment().tz("Asia/Manila").format("DD/MM/YYYY HH:mm:ss")}\n`;
+      const now = moment().tz("Asia/Manila").format("DD/MM/YYYY HH:mm:ss");
+      const lines = listRequest.map((user, index) => {
+        const node = user && user.node || {};
+        const url = typeof node.url === "string"
+          ? node.url.replace("www.facebook", "fb")
+          : "Unavailable";
+        return [
+          `${index + 1}. Name: ${node.name || "Unknown"}`,
+          `ID: ${node.id || "Unavailable"}`,
+          `URL: ${url}`,
+          `Time: ${now}`
+        ].join("\n");
       });
 
-      api.sendMessage(
-        `${msg}\nReply to this message with: <add | del> <number | all>`,
-        event.threadID,
-        (e, info) => {
-          global.GoatBot.onReply.set(info.messageID, {
-            commandName,
-            messageID: info.messageID,
-            listRequest,
-            author: event.senderID,
-            unsendTimeout: setTimeout(() => {
-              api.unsendMessage(info.messageID);
-            }, this.config.countDown * 1000)
-          });
-        },
-        event.messageID
+      const sent = await message.reply(
+        `${lines.join("\n\n")}\n\nReply with: add <number|all> or del <number|all>`
       );
+
+      if (!sent || !sent.messageID) {
+        console.error("[acp] Could not register reply handler: reply message ID missing");
+        return;
+      }
+
+      global.GoatBot.onReply.set(sent.messageID, {
+        commandName,
+        messageID: sent.messageID,
+        listRequest,
+        author: event.senderID,
+        unsendTimeout: setTimeout(() => {
+          api.unsendMessage(sent.messageID).catch(() => {});
+        }, this.config.countDown * 1000)
+      });
     } catch (error) {
-      console.error(error);
-      api.sendMessage("Error retrieving friend request list.", event.threadID);
+      console.error("[acp] Failed to retrieve friend requests:",
+        error && error.message ? error.message : String(error));
+      return message.reply("Error retrieving friend request list. Check the bot logs.");
     }
   }
 };
