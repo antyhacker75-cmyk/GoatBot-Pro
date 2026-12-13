@@ -2,7 +2,7 @@ module.exports = {
 	config: {
 		name: "getfbstate",
 		aliases: ["getstate", "getcookie"],
-		version: "1.3",
+		version: "1.4",
 		author: "NTKhang",
 		countDown: 5,
 		role: 2,
@@ -16,21 +16,12 @@ module.exports = {
 		}
 	},
 
-	onStart: async function ({ message, api, event }) {
-		const reply = async (text) => {
-			try {
-				await message.reply(text);
-			}
-			catch (error) {
-				console.error("[getfbstate] Could not send command response:", error?.message || error);
-			}
-		};
-
+	onStart: async function ({ message, api }) {
 		try {
 			if (!api || typeof api.getAppState !== "function")
 				throw new Error("Facebook API does not expose getAppState()");
 
-			const appState = api.getAppState();
+			const appState = await api.getAppState();
 			if (!Array.isArray(appState) || appState.length === 0)
 				throw new Error("Facebook session is unavailable or empty");
 
@@ -42,40 +33,26 @@ module.exports = {
 				"Credential contents: withheld for account safety."
 			].join("\n");
 
-			// In a group, send only the non-sensitive diagnostic to the command user.
-			if (String(event.senderID) !== String(event.threadID)) {
-				await new Promise((resolve, reject) => {
-					let settled = false;
-					const finish = (error) => {
-						if (settled) return;
-						settled = true;
-						if (error) reject(error);
-						else resolve();
-					};
-
-					try {
-						const result = api.sendMessage(
-							{ body: diagnostic },
-							event.senderID,
-							(error) => finish(error)
-						);
-						if (result && typeof result.then === "function")
-							result.then(() => finish(), finish);
-					}
-					catch (error) {
-						finish(error);
-					}
-				});
-
-				await reply("Session check completed. A non-sensitive diagnostic was sent to your private chat.");
-			}
-			else {
-				await reply(diagnostic);
-			}
+			// Reply in the current thread; do not depend on a private DM.
+			await message.reply(diagnostic);
 		}
 		catch (error) {
-			console.error("[getfbstate] Session diagnostic failed:", error?.message || error);
-			await reply("Facebook session check failed. The session may be unavailable, expired, or the message could not be delivered. Check the bot logs for the error details. No session credentials were exposed.");
+			const detail = error?.message || String(error);
+			console.error("[getfbstate] Session diagnostic failed:", detail);
+
+			try {
+				await message.reply(
+					"Facebook session check or response delivery failed. " +
+					"Check the bot logs for the diagnostic error. " +
+					"No session credentials were exposed."
+				);
+			}
+			catch (replyError) {
+				console.error(
+					"[getfbstate] Could not send failure response:",
+					replyError?.message || String(replyError)
+				);
+			}
 		}
 	}
 };
