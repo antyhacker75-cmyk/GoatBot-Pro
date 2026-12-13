@@ -1,104 +1,107 @@
-<%~ includeFile("partials/header.eta", {
-	user: user
-}) %>
+<%~ includeFile("partials/header.eta", { user: user }) %>
 <%~ includeFile("partials/message.eta") %>
-<%~ includeFile("partials/title.eta", {
-	icon: "fas fa-home",
-	title: "Home"
-}); %>
 
-<h1 class="text-center mt-3">Welcome to Goat Bot!</h1>
+<style>
+  :root{--rz-bg:#050508;--rz-card:rgba(12,12,23,.76);--rz-border:rgba(139,92,246,.2);--rz-purple:#8b5cf6;--rz-cyan:#06b6d4;--rz-muted:#94a3b8}
+  body{background:var(--rz-bg)!important;color:#f8fafc!important;overflow-x:hidden}
+  body:before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(ellipse at 12% 8%,rgba(124,58,237,.2),transparent 38%),radial-gradient(ellipse at 88% 82%,rgba(6,182,212,.15),transparent 38%),#050508}
+  .rz-grid{position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(139,92,246,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(139,92,246,.035) 1px,transparent 1px);background-size:58px 58px;mask-image:radial-gradient(ellipse at center,#000 20%,transparent 85%)}
+  .rz-wrap{max-width:1120px;margin:auto;padding:24px 18px 64px}
+  .rz-hero{text-align:center;padding:58px 12px 72px}
+  .rz-mark{width:104px;height:104px;margin:0 auto 28px;border-radius:28px;display:grid;place-items:center;font-size:46px;color:#fff;background:linear-gradient(135deg,#7c3aed,#06b6d4,#db2777);box-shadow:0 18px 60px rgba(124,58,237,.35);animation:rzFloat 6s ease-in-out infinite;position:relative}
+  .rz-mark:after{content:"";position:absolute;inset:-9px;border:1px solid rgba(167,139,250,.25);border-radius:34px}
+  @keyframes rzFloat{50%{transform:translateY(-9px) rotate(2deg)}}
+  .rz-hero h1{font-size:clamp(2.5rem,7vw,5rem);font-weight:900;letter-spacing:-.055em;line-height:1.04;margin:0 0 18px;background:linear-gradient(120deg,#fff 12%,#c4b5fd 52%,#67e8f9 88%);background-clip:text;-webkit-background-clip:text;color:transparent}
+  .rz-hero p{max-width:620px;margin:0 auto 30px;color:var(--rz-muted);font-size:1.05rem;line-height:1.8}
+  .rz-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+  .rz-btn{display:inline-flex;align-items:center;gap:10px;padding:13px 23px;border-radius:999px;font-weight:750;text-decoration:none!important;transition:.25s;border:1px solid var(--rz-border)}
+  .rz-btn:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(124,58,237,.22)}
+  .rz-primary{background:linear-gradient(135deg,#7c3aed,#5b21b6);color:white!important;border-color:transparent}
+  .rz-secondary{background:rgba(255,255,255,.045);color:#e2e8f0!important}
+  .rz-section{display:flex;align-items:center;gap:12px;margin:0 0 18px;color:#94a3b8;font-size:.72rem;font-weight:850;letter-spacing:.18em;text-transform:uppercase}
+  .rz-section:before{content:"//";font-family:monospace;color:#a78bfa;font-size:1rem}
+  .rz-section:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,var(--rz-border),transparent)}
+  .rz-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:42px}
+  .rz-stat,.rz-card,.rz-status{background:var(--rz-card);border:1px solid var(--rz-border);backdrop-filter:blur(16px);border-radius:20px}
+  .rz-stat{padding:23px 18px;text-align:center;position:relative;overflow:hidden;transition:.25s}
+  .rz-stat:hover,.rz-card:hover{transform:translateY(-4px);border-color:rgba(167,139,250,.48);box-shadow:0 18px 38px rgba(0,0,0,.25)}
+  .rz-stat i{font-size:24px;color:#a78bfa;margin-bottom:12px}
+  .rz-number{font:800 clamp(1.7rem,4vw,2.25rem)/1.2 ui-monospace,monospace;background:linear-gradient(120deg,#fff,#c4b5fd,#67e8f9);background-clip:text;-webkit-background-clip:text;color:transparent}
+  .rz-label{margin-top:6px;color:#94a3b8;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+  .rz-status{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;padding:17px 20px;margin-bottom:42px}
+  .rz-live{display:flex;align-items:center;gap:9px;font-size:.88rem;font-weight:800}
+  .rz-dot{width:9px;height:9px;border-radius:50%;background:<%= global.botID ? "#10b981" : "#ef4444" %>;box-shadow:0 0 12px currentColor}
+  .rz-live span:last-child{color:<%= global.botID ? "#6ee7b7" : "#fca5a5" %>}
+  .rz-status small{color:var(--rz-muted)}
+  .rz-features{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-bottom:42px}
+  .rz-card{padding:24px;transition:.25s}
+  .rz-card-icon{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:rgba(139,92,246,.14);color:#c4b5fd;font-size:20px;margin-bottom:16px}
+  .rz-card h3{font-size:1rem;font-weight:800;margin:0 0 8px;color:#f8fafc}
+  .rz-card p{font-size:.88rem;line-height:1.75;color:var(--rz-muted);margin:0}
+  .rz-cta{padding:28px;text-align:center;border-radius:24px;border:1px solid rgba(6,182,212,.2);background:linear-gradient(120deg,rgba(124,58,237,.12),rgba(6,182,212,.07));margin-bottom:44px}
+  .rz-cta h2{font-weight:850;font-size:1.45rem;margin-bottom:9px}
+  .rz-cta p{color:var(--rz-muted);margin:0 auto 20px;max-width:580px;line-height:1.7}
+  .rz-foot{text-align:center;padding:26px 10px 0;border-top:1px solid var(--rz-border);color:#64748b;font-size:.82rem;line-height:1.9}
+  .rz-foot a{color:#c4b5fd;text-decoration:none}
+  .rz-reveal{opacity:0;transform:translateY(18px);transition:opacity .65s ease,transform .65s ease}
+  .rz-reveal.rz-in{opacity:1;transform:translateY(0)}
+  @media(max-width:650px){.rz-wrap{padding:10px 13px 45px}.rz-hero{padding:42px 5px 52px}.rz-mark{width:86px;height:86px;font-size:38px}.rz-stats{gap:10px}.rz-stat{padding:18px 10px}.rz-features{grid-template-columns:1fr}.rz-card{padding:21px}.rz-status{align-items:flex-start}}
+  @media(prefers-reduced-motion:reduce){.rz-mark{animation:none}.rz-reveal{opacity:1;transform:none;transition:none}}
+</style>
 
-<ul class="text-center d-block list-unstyled">
-	<li> <i class="fas fa-user-shield"></i> Moderation</li>
-	<li> <i class="fas fa-terminal"></i> Custom commands</li>
-</ul>
+<div class="rz-grid"></div>
+<main class="rz-wrap">
+  <section class="rz-hero rz-reveal">
+    <div class="rz-mark"><i class="fa-solid fa-robot"></i></div>
+    <h1>RENZ MESSENGER BOT</h1>
+    <p>A smarter Messenger experience with powerful group tools, automation, custom commands, and helpful utilities — built to keep your communities connected.</p>
+    <div class="rz-actions">
+      <a href="/dashboard" class="rz-btn rz-primary"><i class="fa-solid fa-gauge-high"></i> Dashboard Portal</a>
+      <a href="/stats" class="rz-btn rz-secondary"><i class="fa-solid fa-chart-line"></i> Live Statistics</a>
+    </div>
+  </section>
 
-<div class="text-center mb-3">
-<% if (global.botID) { %>
-	<button class="btn btn-phoenix-primary btn-block rounded-5" id="addme">
-		Thêm bot vào box chat của bạn
-	</button>
-<% } else { %>
-	<button class="btn btn-phoenix-danger btn-block rounded-5">
-		Hiện tại bot đang offline
-	</button>
-<% } %>
-</div>
+  <div class="rz-section rz-reveal">Live overview</div>
+  <section class="rz-stats rz-reveal">
+    <div class="rz-stat"><i class="fa-solid fa-comments"></i><div class="rz-number"><%= global.db.allThreadData.length.toLocaleString("en-US") %></div><div class="rz-label">Groups tracked</div></div>
+    <div class="rz-stat"><i class="fa-solid fa-users"></i><div class="rz-number"><%= global.db.allUserData.length.toLocaleString("en-US") %></div><div class="rz-label">Users tracked</div></div>
+    <div class="rz-stat"><i class="fa-solid fa-terminal"></i><div class="rz-number">Active</div><div class="rz-label">Command system</div></div>
+  </section>
 
-<hr>
+  <div class="rz-status rz-reveal">
+    <div class="rz-live"><span class="rz-dot"></span><span><%= global.botID ? "BOT CONNECTION ACTIVE" : "BOT CURRENTLY OFFLINE" %></span></div>
+    <small>RENZ MESSENGER BOT · Community automation platform</small>
+  </div>
 
-<!-- go to /dashboard -->
-<section id="about" class="py-5" onclick="window.location.href='/dashboard'" style="cursor: pointer;">
-	<div class="container">
-		<div class="row">
-			<div class="col-lg-8 mx-auto">
-				<h2 class="text-center mb-4">Dễ dàng sử dụng</h2>
-				<p class="text-center">Tại đây bạn có thể tùy chỉnh lời chào thành viên mới, tạm biệt thành viên rời khỏi
-					box, v.v. và nhiều hơn nữa với bảng điều khiển dễ sử dụng và trực quan nhất!</p>
-			</div>
-		</div>
-	</div>
-</section>
+  <div class="rz-section rz-reveal">Platform features</div>
+  <section class="rz-features">
+    <article class="rz-card rz-reveal"><div class="rz-card-icon"><i class="fa-solid fa-shield-halved"></i></div><h3>Group Management</h3><p>Manage your Messenger groups with moderation tools and configurable group settings.</p></article>
+    <article class="rz-card rz-reveal"><div class="rz-card-icon"><i class="fa-solid fa-terminal"></i></div><h3>Custom Commands</h3><p>Configure custom commands and make your group experience more useful and personal.</p></article>
+    <article class="rz-card rz-reveal"><div class="rz-card-icon"><i class="fa-solid fa-handshake-angle"></i></div><h3>Welcome & Leave</h3><p>Customize messages and attachments for members joining or leaving your group chats.</p></article>
+    <article class="rz-card rz-reveal"><div class="rz-card-icon"><i class="fa-solid fa-ranking-star"></i></div><h3>Levels & Experience</h3><p>Give your community a way to recognize active members with group activity and ranking features.</p></article>
+  </section>
 
-<section id="rent-api" class="bg-light py-5" onclick="window.location.href='/dashboard'" style="cursor: pointer;">
-	<div class="container">
-		<div class="row">
-			<div class="col-lg-8 mx-auto">
-				<h2 class="text-center mb-4">Gửi lời chào khi có người dùng mới tham gia vào nhóm chat</h2>
-				<p class="text-center">Tận dụng thông điệp chào mừng để thông báo cho những người mới đến về các quy tắc
-					nhóm chat, hoặc các sự kiện đang diễn ra của bạn. Bạn có thể thiết kế thiệp chào mừng của riêng
-					bạn hoặc giữ nó đơn giản.</p>
-			</div>
-		</div>
-	</div>
-</section>
+  <section class="rz-cta rz-reveal">
+    <h2>Take control of your Messenger groups</h2>
+    <p>Sign in to your dashboard to view the groups you manage and configure the features available to your account.</p>
+    <a href="/dashboard" class="rz-btn rz-primary"><i class="fa-solid fa-arrow-right"></i> Open Dashboard</a>
+  </section>
 
-<section id="contact" class="py-5" onclick="window.location.href='/dashboard'" style="cursor: pointer;">
-	<div class="container">
-		<div class="row">
-			<div class="col-lg-8 mx-auto">
-				<h2 class="text-center mb-4">Dễ dàng tạo các lệnh tùy chỉnh của riêng bạn</h2>
-				<p class="text-center">Goat Bot cung cấp cho bạn toàn quyền kiểm soát để tạo ra lệnh của riêng bạn.</p>
-			</div>
-		</div>
-	</div>
-</section>
+  <footer class="rz-foot">
+    <div>Made with care for the RENZ Messenger Bot community</div>
+    <div>© <%= new Date().getFullYear() %> RENZ MESSENGER BOT</div>
+  </footer>
+</main>
 
-<section id="thanks" class="bg-light py-5" onclick="window.location.href='/dashboard'" style="cursor: pointer;">
-	<div class="container">
-		<div class="row">
-			<div class="col-lg-8 mx-auto">
-				<h2 class="text-center mb-4">Cấp độ và exp trong box chat của bạn</h2>
-				<p class="text-center">Sử dụng hệ thống chúng tôi để xác định và thưởng cho các thành viên tích cực nhất
-					trong nhóm chat của bạn.</p>
-			</div>
-		</div>
-	</div>
-</section>
-
-<section id="contact" class="py-5" onclick="window.location.href='/dashboard'" style="cursor: pointer;">
-	<div class="container">
-		<div class="row">
-			<div class="col-lg-8 mx-auto">
-				<h2 class="text-center mb-4">Người dùng</h2>
-				<p class="text-center">Hiện tại bot đã được thêm vào tổng cộng <b><%=global.db.allThreadData.length%> nhóm
-					chat</b> và được sử dụng bởi <b><%=global.db.allUserData.length%> người dùng</b>.</p>
-			</div>
-		</div>
-	</div>
-</section>
-
-
-<script type="text/javascript">
-  (function() {
-    const btn = $('#addme');
-		if (btn.length > 0) {
-			btn.on("click", () => {
-				window.open("https://www.facebook.com/" + "<%= global.botID %>", "_blank");
-			});
-		}
-  })();
+<script>
+(function(){
+  const items=document.querySelectorAll(".rz-reveal");
+  if(!("IntersectionObserver" in window)){items.forEach(el=>el.classList.add("rz-in"));return;}
+  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
+    if(entry.isIntersecting){entry.target.classList.add("rz-in");observer.unobserve(entry.target);}
+  }),{threshold:.08});
+  items.forEach(el=>observer.observe(el));
+})();
 </script>
 
-<%~ includeFile('partials/footer.eta') %>
+<%~ includeFile("partials/footer.eta") %>
