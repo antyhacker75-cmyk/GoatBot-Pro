@@ -140,14 +140,11 @@ function startProject() {
 
 startProject();
 const express = require('express');
+const http = require('http');
 const app = express();
 
-app.get('/', (req, res) => {
-  res.send('Bot is running!');
-});
-
-// Lightweight liveness endpoint. Keep-alive pings and uptime monitors should
-// hit this instead of '/' so they stay cheap and never touch the bot state.
+// Keep health checks local, but send the public website and dashboard routes
+// to the dashboard app running on its internal port.
 const healthPayload = (req, res) => res.status(200).json({
   status: "ok",
   uptime: process.uptime(),
@@ -156,9 +153,53 @@ const healthPayload = (req, res) => res.status(200).json({
 app.get('/health', healthPayload);
 app.get('/uptime', healthPayload);
 
+const DASHBOARD_PORT = Number(process.env.DASHBOARD_PORT || 12001);
+app.use((req, res) => {
+  const proxyReq = http.request({
+    hostname: '127.0.0.1',
+    port: DASHBOARD_PORT,
+    path: req.originalUrl,
+    method: req.method,
+    headers: { ...req.headers, host: `127.0.0.1:${DASHBOARD_PORT}` }
+  }, (proxyRes) => {
+    res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+    proxyRes.pipe(res);
+  });
+
+  proxyReq.on('error', (err) => {
+    log.warn("DASHBOARD_PROXY", `Dashboard unavailable on port ${DASHBOARD_PORT}: ${err.message}`);
+    if (!res.headersSent) res.status(503).send("Dashboard is starting. Please refresh shortly.");
+  });
+  req.pipe(proxyReq);
+});
+
 const PORT = process.env.PORT || 3000;
 const uptimeServer = app.listen(PORT, '0.0.0.0', () => {
-  log.info("UPTIME", `Uptime server running on port ${PORT}`);
+  log.info("UPTIME", `Public web gateway running on port ${PORT}, forwarding to dashboard port ${DASHBOARD_PORT}`);
+});
+
+// Forward Socket.IO/WebSocket upgrades to the dashboard as well.
+uptimeServer.on('upgrade', (req, socket, head) => {
+  const proxyReq = http.request({
+    hostname: '127.0.0.1',
+    port: DASHBOARD_PORT,
+    path: req.url,
+    headers: { ...req.headers, host: `127.0.0.1:${DASHBOARD_PORT}` }
+  });
+
+  proxyReq.on('upgrade', (proxyRes, proxySocket, proxyHead) => {
+    let response = `HTTP/1.1 ${proxyRes.statusCode} ${proxyRes.statusMessage}\r\n`;
+    for (const [name, value] of Object.entries(proxyRes.headers)) {
+      response += `${name}: ${value}\r\n`;
+    }
+    socket.write(response + '\r\n');
+    if (proxyHead.length) socket.write(proxyHead);
+    if (head.length) proxySocket.write(head);
+    proxySocket.pipe(socket);
+    socket.pipe(proxySocket);
+  });
+  proxyReq.on('error', () => socket.destroy());
+  proxyReq.end();
 });
 // A busy port is not fatal: the bot itself does not need this keep-alive
 // endpoint, so report it once instead of crashing the process.
