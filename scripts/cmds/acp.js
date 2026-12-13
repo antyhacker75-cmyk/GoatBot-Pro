@@ -113,20 +113,26 @@ module.exports = {
     try {
       const form = {
         av: api.getCurrentUserID(),
-        fb_api_req_friendly_name: "FriendingCometFriendRequestsRootQueryRelayPreloader",
+        fb_api_req_friendly_name: "FriendingCometRootContentQuery",
         fb_api_caller_class: "RelayModern",
-        doc_id: "4499164963466303",
-        variables: JSON.stringify({ input: { scale: 3 } })
+        doc_id: "9103543533085580",
+        variables: JSON.stringify({ scale: 3 })
       };
 
       const response = await api.httpPost("https://www.facebook.com/api/graphql/", form);
       const data = normalizeApiResponse(response);
-      const listRequest = data && data.data &&
-        data.data.viewer &&
-        data.data.viewer.friending_possibilities &&
-        data.data.viewer.friending_possibilities.edges || [];
+      if (data && Array.isArray(data.errors) && data.errors.length) {
+        throw new Error("Facebook GraphQL returned an error: " + data.errors.map(item => item.message || "Unknown GraphQL error").join("; "));
+      }
 
-      if (!Array.isArray(listRequest) || listRequest.length === 0) {
+      const listRequest = data?.data?.viewer?.friend_requests?.edges;
+      if (!Array.isArray(listRequest)) {
+        const viewerKeys = Object.keys(data?.data?.viewer || {});
+        console.error("[acp] Unexpected friend-request response shape. Viewer keys:", viewerKeys);
+        return message.reply("Facebook returned an unexpected friend-request response. Check the Render logs; the command will not report a false empty list.");
+      }
+
+      if (listRequest.length === 0) {
         return message.reply("No pending friend requests found.");
       }
 
