@@ -88,7 +88,7 @@
     "port": 12001
   },
   "serverUptime": {
-    "enable": false,
+    "enable": true,
     "port": 3001,
     "socket": {
       "enable": true,
@@ -101,7 +101,7 @@
     "notes": "Example: 60000 (1min), 3600000 (1hr), 0 0 * * * (daily)."
   },
   "autoUptime": {
-    "enable": false,
+    "enable": true,
     "timeInterval": 180,
     "url": "",
     "notes": "Time in seconds. Recommended for uptime monitors."
@@ -162,8 +162,8 @@
     "message_reply": true,
     "event": true,
     "read_receipt": false,
-    "typ": false,
-    "presence": false
+    "typ": true,
+    "presence": true
   },
   "optionsFca": {
     "forceLogin": true,
