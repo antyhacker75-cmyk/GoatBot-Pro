@@ -125,9 +125,9 @@ module.exports = {
         throw new Error("Facebook GraphQL returned an error: " + data.errors.map(item => item.message || "Unknown GraphQL error").join("; "));
       }
 
-      const listRequest = data?.data?.viewer?.friend_requests?.edges;
+      const listRequest = data?.viewer?.friend_requests?.edges;
       if (!Array.isArray(listRequest)) {
-        const viewerKeys = Object.keys(data?.data?.viewer || {});
+        const viewerKeys = Object.keys(data?.viewer || {});
         console.error("[acp] Unexpected friend-request response shape. Viewer keys:", viewerKeys);
         return message.reply("Facebook returned an unexpected friend-request response. Check the Render logs; the command will not report a false empty list.");
       }
